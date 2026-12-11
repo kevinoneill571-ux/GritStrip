@@ -261,11 +261,11 @@ bool GritStripProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
 
 void GritStripProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    using OS = dsp::Oversampling<float>;
-    oversampler   = std::make_unique<OS> (2, 1, OS::filterHalfBandFIREquiripple, true, true);
-    scOversampler = std::make_unique<OS> (2, 1, OS::filterHalfBandFIREquiripple, true, true);
-    oversampler->initProcessing ((size_t) samplesPerBlock);
-    scOversampler->initProcessing ((size_t) samplesPerBlock);
+    using OS = kobdsp::Oversampler<float>;
+    oversampler   = std::make_unique<OS> (1);
+    scOversampler = std::make_unique<OS> (1);
+    oversampler->prepare (2, samplesPerBlock);
+    scOversampler->prepare (2, samplesPerBlock);
 
     baseRate = sampleRate;
     maxBlock = samplesPerBlock;
@@ -300,7 +300,7 @@ void GritStripProcessor::configureRate (bool hqOn)
                      &dynFade, &eqFade, &dgFade, &muteFade, &panAmt, &driveGain })
         s->reset (procRate, 0.03);
 
-    osLatency = (hqOn && oversampler != nullptr) ? roundToInt (oversampler->getLatencyInSamples()) : 0;
+    osLatency = (hqOn && oversampler != nullptr) ? roundToInt (oversampler->latencyInSamples()) : 0;
     setLatencySamples (osLatency + lookaheadBaseSamples);
     firstBlock = true;
 }
@@ -516,9 +516,11 @@ void GritStripProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
 
     dsp::AudioBlock<float> block (mainIn.getArrayOfWritePointers(), (size_t) numCh, (size_t) n);
     dsp::AudioBlock<float> scBlock (scBuffer.getArrayOfWritePointers(), 2, (size_t) n);
-    auto up = hqActive ? oversampler->processSamplesUp (block) : block;
+    auto up = hqActive ? dsp::AudioBlock<float> (oversampler->processUp (mainIn.getArrayOfReadPointers(), numCh, n), (size_t) numCh, (size_t) (n * 2))
+                       : block;
     dsp::AudioBlock<float> scUp;
-    if (haveExt) scUp = hqActive ? scOversampler->processSamplesUp (scBlock) : scBlock;
+    if (haveExt) scUp = hqActive ? dsp::AudioBlock<float> (scOversampler->processUp (scBuffer.getArrayOfReadPointers(), 2, n), 2, (size_t) (n * 2))
+                                 : scBlock;
 
     const int osN = (int) up.getNumSamples();
     float* data[2] = { up.getChannelPointer (0), up.getChannelPointer ((size_t) (numCh - 1)) };
@@ -576,7 +578,10 @@ void GritStripProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
                 {
                     case ProcessOrder::filters:
                         if (! fToSC)
+                        {
+                            filters.tick();
                             for (int ch = 0; ch < numCh; ++ch) x[ch] = filters.process (x[ch], ch);
+                        }
                         break;
 
                     case ProcessOrder::eq:
@@ -589,6 +594,7 @@ void GritStripProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
                     {
                         // Compressor key: external or internal, through filters/EQ when moved to the sidechain
                         float detC = 0.0f, detG = 0.0f;
+                        if (fToSC) scFiltersComp.tick();
                         for (int ch = 0; ch < (useExt ? 2 : numCh); ++ch)
                         {
                             float k = useExt ? scData[ch][i] : x[ch];
@@ -600,6 +606,7 @@ void GritStripProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
                         // Gate/expander has its own (always internal) sidechain
                         if (useExt)
                         {
+                            if (fToSC) scFiltersGate.tick();
                             for (int ch = 0; ch < numCh; ++ch)
                             {
                                 float k = x[ch];
@@ -656,7 +663,7 @@ void GritStripProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
         }
     }
 
-    if (hqActive) oversampler->processSamplesDown (block);
+    if (hqActive) oversampler->processDown (mainIn.getArrayOfWritePointers(), numCh, n);
 
     // Mono in -> stereo out: constant-power pan, unity at centre
     if (numCh == 1 && outCh == 2)

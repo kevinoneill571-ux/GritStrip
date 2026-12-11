@@ -10,7 +10,7 @@ and is not affiliated with Solid State Logic.
 Input trim / polarity → **Console grit** → **Drum gate** → [Filters, EQ, Dynamics in the
 chosen process order] → width → pan → fader → output trim
 
-HQ mode runs the whole chain at 2× oversampling (49 samples latency at 48 kHz). With HQ off
+HQ mode runs the whole chain at 2× oversampling (63 samples latency at 48 kHz). The oversampler and the HPF/LPF come from the shared [KobDSP](https://github.com/kevinoneill571-ux/KobDSP) library. With HQ off
 there is no latency; the EQ uses magnitude-matched ("anti-cramping") filters, so high-frequency
 bells and shelves keep their analog shape without oversampling.
 
