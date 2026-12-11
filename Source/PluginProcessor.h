@@ -5,6 +5,7 @@
 
 #include "Parameters.h"
 #include "DSP/Filters.h"
+#include <kobdsp/Oversampler.h>
 #include "DSP/ChannelEQ.h"
 #include "DSP/Dynamics.h"
 #include "DSP/ConsoleGrit.h"
@@ -122,7 +123,7 @@ private:
     void applyFactoryPreset (int index);
     template <typename Fn> void withoutDirtying (Fn&& fn);
 
-    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler, scOversampler;
+    std::unique_ptr<kobdsp::Oversampler<float>> oversampler, scOversampler;   // 2x, from KobDSP
     juce::AudioBuffer<float> scBuffer;
 
     grit::HighLowFilters filters, scFiltersComp, scFiltersGate;

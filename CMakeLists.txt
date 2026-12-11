@@ -16,6 +16,20 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
+# KobDSP: shared header-only DSP (the HPF/LPF and the HQ oversampler). Uses -DKOBDSP_DIR=...,
+# else a KobDSP checkout next to this one (../KobDSP), else fetches it from GitHub.
+set(KOBDSP_DIR "" CACHE PATH "Local KobDSP checkout (optional)")
+if(NOT KOBDSP_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../KobDSP/CMakeLists.txt")
+    set(KOBDSP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../KobDSP")
+endif()
+if(KOBDSP_DIR)
+    add_subdirectory(${KOBDSP_DIR} KobDSP)
+else()
+    include(FetchContent)
+    FetchContent_Declare(KobDSP GIT_REPOSITORY https://github.com/kevinoneill571-ux/KobDSP.git GIT_TAG main GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(KobDSP)
+endif()
+
 option(GRITSTRIP_COPY_AFTER_BUILD "Copy the plug-in into ~/Library/Audio/Plug-Ins after building" ON)
 
 juce_add_plugin(GritStrip
@@ -49,6 +63,7 @@ target_link_libraries(GritStrip
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
+        kobdsp::kobdsp
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -60,5 +75,5 @@ target_sources(GritStripTests PRIVATE ${GRITSTRIP_SOURCES} Tests/DspTests.cpp)
 target_compile_definitions(GritStripTests PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="GritStrip" JucePlugin_VersionString="0.2.0")
 target_link_libraries(GritStripTests
-    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PRIVATE juce::juce_audio_utils juce::juce_dsp kobdsp::kobdsp
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
