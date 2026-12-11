@@ -6,7 +6,8 @@
 namespace grit
 {
 /** Console-style filters from KobDSP: 18 dB/oct high-pass (3rd-order Butterworth),
-    12 dB/oct low-pass (2nd-order Butterworth). The processor glides the knobs and decides
+    12 dB/oct low-pass (2nd-order Butterworth, anti-cramped so it keeps its analog shape near
+    Nyquist without HQ). The processor glides the knobs and decides
     when each filter is switched out; KobDSP crossfades the switching so it never clicks.
     Call tick() once per sample, then process() for each channel. */
 class HighLowFilters
@@ -18,6 +19,7 @@ public:
         lp.setGlideMs (0.0);
         hp.setLowCutFadeHz (1.0e-6);    // and switches the filters out at the knob extremes,
         lp.setHighCutTop (1.0e12);      // so turn off KobDSP's own edge fades
+        lp.setAntiCramp (true);
     }
 
     void prepare (double sampleRate)
@@ -52,7 +54,7 @@ public:
         using F = kobdsp::CutFilter;
         double db = 0.0;
         if (hpOn) db += 20.0 * std::log10 (F::magnitude (F::Type::lowCut, 3, f, hpHz, fs));
-        if (lpOn) db += 20.0 * std::log10 (F::magnitude (F::Type::highCut, 2, f, lpHz, fs));
+        if (lpOn) db += 20.0 * std::log10 (F::magnitude (F::Type::highCut, 2, f, lpHz, fs, true));
         return db;
     }
 
